@@ -4,12 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>회중 집단 및 봉사 계획 관리 시스템</title>
-  
+
   <!-- 파이어베이스 라이브러리 -->
   <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
   <!-- 고화질 이미지 캡처 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- PDF 생성 라이브러리 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
   <style>
     :root {
@@ -40,6 +42,7 @@
 
     h1 { font-size: 1.25rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ver-badge { font-size: 0.7rem; background: #fef3c7; color: #b45309; padding: 2px 6px; border-radius: 4px; font-weight: 700; }
 
     .sync-status { display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 600; padding: 3px 8px; border-radius: 9999px; background: #e2e8f0; color: #475569; }
     .sync-status.online { background: #dcfce7; color: #15803d; }
@@ -53,8 +56,8 @@
     .btn-primary:hover { background-color: var(--primary-dark); }
     .btn-outline { background-color: #fff; border-color: var(--border); color: var(--text); }
     .btn-outline:hover { background-color: #f1f5f9; }
-    .btn-print { background-color: #0f172a; color: #fff; }
-    .btn-print:hover { background-color: #334155; }
+    .btn-pdf { background-color: #0f172a; color: #fff; }
+    .btn-pdf:hover { background-color: #334155; }
     .btn-image { background-color: #7c3aed; color: #fff; }
     .btn-image:hover { background-color: #6d28d9; }
     .btn-danger { background-color: #fee2e2; color: #b91c1c; border-color: #fecaca; }
@@ -76,45 +79,12 @@
 
     .group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 16px; }
     .group-col { background: #fff; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
-    .group-header {
-      background: #f1f5f9;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .group-header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 800;
-      font-size: 0.92rem;
-      color: #0f172a;
-    }
-    .cleaning-badge {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: #047857;
-      background: #ecfdf5;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid #a7f3d0;
-      text-align: center;
-    }
+    .group-header { background: #f1f5f9; padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
+    .group-header-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 0.92rem; color: #0f172a; }
+    .cleaning-badge { display: inline-block; font-size: 0.72rem; font-weight: 700; color: #047857; background: #ecfdf5; padding: 2px 6px; border-radius: 4px; border: 1px solid #a7f3d0; text-align: center; }
 
     .member-list { padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 480px; overflow-y: auto; }
-    .member-item {
-      padding: 5px 8px;
-      border: 1px solid #e2e8f0;
-      border-radius: 5px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.82rem;
-      background: #fff;
-    }
+    .member-item { padding: 5px 8px; border: 1px solid #e2e8f0; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; background: #fff; }
     .member-item.supervisor { background: #eff6ff; font-weight: 700; border-color: #bfdbfe; }
     .member-item.assistant { background: #f0fdf4; font-weight: 600; border-color: #bbf7d0; }
     .member-item.child { color: #64748b; font-size: 0.78rem; background: #fafafa; }
@@ -128,9 +98,7 @@
     .bg-green-highlight { background-color: var(--green-highlight) !important; font-weight: 700; }
     .bg-blue-header { background-color: var(--blue-header) !important; color: var(--blue-header-dark); font-weight: 800; font-size: 0.95rem; }
 
-    .modal-backdrop { 
-      position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; pointer-events: none;
-    }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; pointer-events: none; }
     .modal-backdrop.show { display: flex !important; pointer-events: auto !important; }
     .modal { background: #fff; width: 94%; max-width: 500px; max-height: 85vh; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
     .modal-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
@@ -138,94 +106,31 @@
     .modal-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
     input, select { padding: 6px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.86rem; outline: none; width: 100%; }
 
-    /* ========================================================
-       ★ [인쇄 최적화]: 집단 성원표 칸 확장 & 글씨 확대 (하단 공백 제거)
-       ======================================================== */
-    .print-only { display: none; }
-
-    @media print {
-      @page { 
-        size: A4 landscape; 
-        margin: 5mm 6mm; /* A4 가로 전체 활용 */
-      }
-      html, body { 
-        background: #fff !important; 
-        padding: 0 !important; 
-        margin: 0 !important; 
-        color: #000 !important;
-        font-size: 8.4pt !important;
-        line-height: 1.2 !important;
-        -webkit-print-color-adjust: exact !important; 
-        print-color-adjust: exact !important;
-      }
-
-      header, .no-print, button, .group-grid, .modal-backdrop, .section-title, .card { 
-        display: none !important; 
-      }
-
-      .print-only { 
-        display: block !important; 
-        width: 100% !important; 
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      .container { max-width: 100% !important; margin: 0 !important; width: 100% !important; padding: 0 !important; }
-
-      table { 
-        border-collapse: collapse !important; 
-        border: 1.5px solid #000 !important; 
-        width: 100% !important; 
-        table-layout: fixed !important;
-        page-break-inside: avoid !important;
-        margin-bottom: 5px !important;
-      }
-
-      /* ★ 1. 집단 성원 명단 표: 패딩과 글씨를 시원하게 키움 */
-      #printGroupTable th {
-        font-size: 8.8pt !important;
-        padding: 4.5px 3px !important;
-      }
-      #printGroupTable td {
-        border: 1px solid #444 !important;
-        padding: 4.2px 3px !important; /* 상하 높이 대폭 확장 (기존 3px -> 4.2px) */
-        font-size: 8.6pt !important; /* 글자 크기 확대 (기존 7.6pt -> 8.6pt) */
-      }
-
-      /* ★ 2. 봉사 및 인도자 표 */
-      #printServiceTable th, #printServiceTable td {
-        border: 1px solid #444 !important;
-        padding: 3.5px 3px !important;
-        font-size: 8.0pt !important;
-      }
-
-      /* ★ 3. 회중 임명 표 */
-      #printDutyTable th, #printDutyTable td {
-        border: 1px solid #444 !important;
-        padding: 4.0px 3px !important;
-        font-size: 8.2pt !important;
-      }
-
-      .print-header-banner {
-        text-align: center;
-        font-size: 1.35rem;
-        font-weight: 800;
-        margin: 0 0 3px 0;
-        letter-spacing: 2px;
-      }
-      .pioneer-note {
-        text-align: right;
-        font-size: 7.6pt;
-        font-weight: bold;
-        margin: 0 0 3px 0;
-      }
-      .print-clean-sub {
-        display: block;
-        font-size: 7.2pt;
-        font-weight: normal;
-        color: #1e3a8a;
-        margin-top: 1px;
-      }
+    /* ===== PDF / 이미지 저장용 A4 가로 템플릿 (화면에는 보이지 않음) ===== */
+    #captureTemplate {
+      position: fixed;
+      left: -10000px;
+      top: 0;
+      width: 1123px;
+      height: 794px;
+      background: #ffffff;
+      padding: 18px 22px;
+      color: #000;
+      overflow: hidden;
     }
+    #captureTemplate .cap-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 2px; margin-bottom: 2px; color: #000; }
+    #captureTemplate .cap-note { text-align: right; font-size: 11px; font-weight: 700; margin-bottom: 4px; color: #333; }
+    #captureTemplate table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000; margin-bottom: 8px; font-size: 11px; }
+    #captureTemplate th, #captureTemplate td { border: 1px solid #444; padding: 3px 3px; text-align: center; vertical-align: middle; color: #000; font-size: 11px; }
+    #captureTemplate th { font-weight: 700; background: #f1f5f9; }
+    #captureTemplate .sub { display: block; font-size: 9px; font-weight: normal; color: #1e3a8a; }
+    #captureTemplate .cap-blue { background: #e0f2fe !important; color: #0369a1; font-weight: 800; font-size: 12px; }
+    #captureTemplate .cap-green { background: #c8e6c9 !important; font-weight: 700; }
+    #captureTemplate .cap-greenhl { background: #bbf7d0 !important; font-weight: 700; }
+    #captureTemplate .cap-label { background: #f8fafc; font-weight: 700; }
+    #captureTemplate .pioneer { font-style: italic; font-weight: 700; text-decoration: underline; }
+    #captureTemplate .loc { color: #0284c7; font-weight: 700; }
+    #captureTemplate .small { font-size: 9.5px; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -235,32 +140,32 @@
     <div>
       <h1>
         회중 집단 및 봉사 계획 관리 시스템
+        <span class="ver-badge">v3</span>
         <span class="sync-status" id="syncStatus"><span class="sync-dot"></span>클라우드 연결 중...</span>
       </h1>
       <p style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">사랑 · 기쁨 · 친절 · 선함 · 믿음 · 온화 집단 명단 및 청소 배정 관리</p>
     </div>
-    <div class="header-actions no-print">
+    <div class="header-actions">
       <button type="button" class="btn-image" onclick="generatePlanImage()">🖼️ 사진(이미지) 저장</button>
-      <button type="button" class="btn-print" onclick="window.print()">🖨️ A4 1장 인쇄 / PDF 저장</button>
+      <button type="button" class="btn-pdf" onclick="exportPlanPdf()">📄 A4 PDF 저장</button>
       <button type="button" class="btn-outline" onclick="exportDataJSON()">💾 백업</button>
       <button type="button" class="btn-outline" onclick="resetToInitialDefaults()">🔄 기본값 복원</button>
     </div>
   </header>
 
   <!-- 1. 집단 성원 명단 (화면 전용) -->
-  <div class="section-title no-print">
+  <div class="section-title">
     <span>👥 집단 성원 명단 (기울임: 정규 파이오니아)</span>
   </div>
-
-  <div class="group-grid no-print" id="groupGridContainer"></div>
+  <div class="group-grid" id="groupGridContainer"></div>
 
   <!-- 2. 주간 봉사 및 인도자 계획표 (화면 전용) -->
-  <div class="section-title no-print">
+  <div class="section-title">
     <span>🚗 봉사 및 인도자 계획표</span>
     <span style="font-size:0.75rem; color:#15803d; font-weight:600;">※ 전시대 봉사는 연두색으로 자동 하이라이트됩니다.</span>
   </div>
 
-  <div class="card no-print" style="overflow-x:auto;">
+  <div class="card" style="overflow-x:auto;">
     <div style="background:var(--blue-header); color:var(--blue-header-dark); font-weight:800; text-align:center; padding:6px; border:1px solid var(--border); border-bottom:none;">
       봉사 및 인도자
     </div>
@@ -282,12 +187,12 @@
   </div>
 
   <!-- 3. 회중 임명표 (화면 전용) -->
-  <div class="section-title no-print">
+  <div class="section-title">
     <span>🏛️ 회중 임명표</span>
     <button type="button" class="btn-outline" style="padding:3px 8px; font-size:0.75rem;" onclick="openDutyEditModal()">✏️ 임명자 일괄 수정</button>
   </div>
 
-  <div class="card no-print" style="overflow-x:auto;">
+  <div class="card" style="overflow-x:auto;">
     <div style="background:var(--blue-header); color:var(--blue-header-dark); font-weight:800; text-align:center; padding:6px; border:1px solid var(--border); border-bottom:none;">
       회중 임명
     </div>
@@ -296,24 +201,13 @@
     </table>
   </div>
 
-  <!-- 인쇄 전용 영역 -->
-  <div class="print-only">
-    <div class="print-header-banner">회중 집단 및 주간 봉사 계획표</div>
-    <div class="pioneer-note">기울임: 정규 파이오니아</div>
-    
-    <table id="printGroupTable"></table>
-    <table id="printServiceTable"></table>
-    <table id="printDutyTable"></table>
-  </div>
-
-  <!-- 이미지 파일 캡처 전용 오프스크린 컨테이너 -->
-  <div id="imageCaptureTemplate" style="position: absolute; left: -9999px; top: -9999px; width: 1280px; background: #ffffff; padding: 22px;">
-    <div style="text-align: center; font-size: 1.45rem; font-weight: 800; letter-spacing: 2px; margin-bottom: 4px; color: #000;">회중 집단 및 주간 봉사 계획표</div>
-    <div style="text-align: right; font-size: 0.85rem; font-weight: bold; margin-bottom: 4px; color: #333;">기울임: 정규 파이오니아</div>
-    
-    <table id="imgGroupTable" style="margin-bottom: 8px; width: 100%; border: 1.5px solid #000; border-collapse: collapse;"></table>
-    <table id="imgServiceTable" style="margin-bottom: 8px; width: 100%; border: 1.5px solid #000; border-collapse: collapse;"></table>
-    <table id="imgDutyTable" style="width: 100%; border: 1.5px solid #000; border-collapse: collapse;"></table>
+  <!-- 이미지 / PDF 생성 전용 A4 가로 템플릿 -->
+  <div id="captureTemplate">
+    <div class="cap-title">회중 집단 및 주간 봉사 계획표</div>
+    <div class="cap-note">기울임: 정규 파이오니아</div>
+    <table id="capGroupTable"></table>
+    <table id="capServiceTable"></table>
+    <table id="capDutyTable"></table>
   </div>
 </div>
 
@@ -351,7 +245,7 @@
       <form id="memberForm" onsubmit="saveMember(event)">
         <input type="hidden" id="modalGroupIdx" value="0">
         <input type="hidden" id="modalMemberId" value="">
-        
+
         <div style="margin-bottom:10px;">
           <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:3px;">소속 집단</label>
           <select id="modalGroupSelect" style="width:100%;" disabled>
@@ -578,6 +472,9 @@
     ]
   };
 
+  const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const DAY_LABELS = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
+
   let appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
   let currentGeneratedBlob = null;
   let currentGeneratedFilename = "";
@@ -593,9 +490,6 @@
             g.cleanMonths = DEFAULT_DATA.groups[idx].cleanMonths;
           }
         });
-        if (data.duties && data.duties[4]) {
-          data.duties[4].names2 = ["이상목"];
-        }
         appData = data;
       }
     } else {
@@ -624,7 +518,7 @@
     renderGroupGrid();
     renderServicePlan();
     renderDuties();
-    renderPrintViews();
+    renderCaptureTables();
   }
 
   function renderGroupGrid() {
@@ -684,14 +578,13 @@
     tbody.innerHTML = "";
 
     const p = appData.servicePlan;
-    const daysKey = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
     for (let r = 0; r < 4; r++) {
       const tr = document.createElement("tr");
       if (r === 0) {
         tr.innerHTML = `<td rowspan="4" class="center font-bold" style="background:#f8fafc;">인도자<br><span style="font-size:0.72rem; color:#15803d;">(전시대-녹색)</span></td>`;
       }
-      daysKey.forEach(d => {
+      DAYS.forEach(d => {
         const dayInfo = p.days[d];
         const name = (dayInfo.leaders && dayInfo.leaders[r]) || "";
         const isCart = (dayInfo.isCart && dayInfo.isCart[r]) || false;
@@ -710,14 +603,14 @@
 
     const trTime = document.createElement("tr");
     trTime.innerHTML = `<td class="center font-bold" style="background:#f8fafc;">모임시간</td>`;
-    daysKey.forEach(d => {
+    DAYS.forEach(d => {
       trTime.innerHTML += `<td class="center font-semibold" style="cursor:pointer; font-size:0.78rem;" onclick="editDayField('${d}', 'time')" title="클릭하여 시간 수정">${p.days[d].time || '-'}</td>`;
     });
     tbody.appendChild(trTime);
 
     const trType = document.createElement("tr");
     trType.innerHTML = `<td class="center font-bold" style="background:#f8fafc;">봉사 유형</td>`;
-    daysKey.forEach(d => {
+    DAYS.forEach(d => {
       trType.innerHTML += `<td class="center" style="cursor:pointer; font-size:0.78rem;" onclick="editDayField('${d}', 'type')" title="클릭하여 유형 수정">${p.days[d].type || '-'}</td>`;
     });
     tbody.appendChild(trType);
@@ -744,19 +637,20 @@
     });
   }
 
-  function renderPrintViews() {
-    // 1. 집단 성원 표 빌드
+  // PDF / 이미지용 A4 가로 템플릿 표 생성
+  function renderCaptureTables() {
+    // 1. 집단 성원 표
     let maxMembers = 0;
     appData.groups.forEach(g => { if (g.members.length > maxMembers) maxMembers = g.members.length; });
 
-    let groupHTML = `<thead><tr><th style="width:5%;">No</th>`;
-    appData.groups.forEach(g => { 
-      groupHTML += `<th>${g.name}<span class="print-clean-sub">(${g.cleanMonths})</span></th>`; 
+    let groupHTML = `<thead><tr><th style="width:4%;">No</th>`;
+    appData.groups.forEach(g => {
+      groupHTML += `<th>${g.name}<span class="sub">(${g.cleanMonths})</span></th>`;
     });
     groupHTML += `</tr></thead><tbody>`;
 
     for (let i = 0; i < maxMembers; i++) {
-      groupHTML += `<tr><td class="center" style="background:#f8fafc; font-weight:bold;">${i + 1}</td>`;
+      groupHTML += `<tr><td class="cap-label">${i + 1}</td>`;
       appData.groups.forEach(g => {
         const m = g.members[i];
         if (m) {
@@ -765,8 +659,7 @@
           else if (m.role === "보조자") rolePrefix = "<b style='color:#166534;'>[보] </b>";
           else if (m.role === "자녀") rolePrefix = "<span style='color:#666;'>[자] </span>";
           else if (m.role === "관심자") rolePrefix = "<span style='color:#b45309;'>[관] </span>";
-
-          groupHTML += `<td class="center ${m.isPioneer ? 'pioneer' : ''}">${rolePrefix}${m.name}</td>`;
+          groupHTML += `<td class="${m.isPioneer ? 'pioneer' : ''}">${rolePrefix}${m.name}</td>`;
         } else {
           groupHTML += `<td></td>`;
         }
@@ -775,114 +668,146 @@
     }
     groupHTML += `</tbody>`;
 
-    // 2. 봉사 및 인도자 표 빌드
+    // 2. 봉사 및 인도자 표
     const p = appData.servicePlan;
-    const daysKey = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
     let serviceHTML = `
       <thead>
-        <tr><th colspan="8" class="bg-blue-header">봉사 및 인도자</th></tr>
-        <tr style="background:#f1f5f9;">
-          <th style="width:12%;">요 일</th>
-          <th>월요일</th><th>화요일</th><th>수요일</th><th>목요일</th><th>금요일</th><th>토요일</th><th>일요일</th>
-        </tr>
+        <tr><th colspan="8" class="cap-blue">봉사 및 인도자</th></tr>
+        <tr><th>요 일</th>${DAY_LABELS.map(l => `<th>${l}</th>`).join("")}</tr>
       </thead>
       <tbody>
     `;
-
     for (let r = 0; r < 4; r++) {
       serviceHTML += `<tr>`;
-      if (r === 0) serviceHTML += `<td rowspan="4" class="center font-bold" style="background:#f8fafc;">인도자<br><span style="font-size:6.2pt; color:#15803d;">(전시대-녹색)</span></td>`;
-      daysKey.forEach(d => {
+      if (r === 0) serviceHTML += `<td rowspan="4" class="cap-label">인도자<span class="sub" style="color:#15803d;">(전시대-녹색)</span></td>`;
+      DAYS.forEach(d => {
         const name = (p.days[d].leaders && p.days[d].leaders[r]) || "";
         const isCart = (p.days[d].isCart && p.days[d].isCart[r]) || false;
-        serviceHTML += `<td class="center ${isCart ? 'bg-green-highlight' : ''}">${name}</td>`;
+        serviceHTML += `<td class="${isCart ? 'cap-greenhl' : ''}">${name}</td>`;
       });
       serviceHTML += `</tr>`;
     }
-
-    serviceHTML += `<tr><td class="center font-bold" style="background:#f8fafc; color:#0284c7;">모임장소</td><td colspan="7" class="center font-bold" style="color:#0284c7;">${p.location}</td></tr>`;
-    
-    serviceHTML += `<tr><td class="center font-bold" style="background:#f8fafc;">모임시간</td>`;
-    daysKey.forEach(d => { serviceHTML += `<td class="center" style="font-size:7.2pt; font-weight:bold;">${p.days[d].time}</td>`; });
+    serviceHTML += `<tr><td class="cap-label loc">모임장소</td><td colspan="7" class="loc">${p.location || ''}</td></tr>`;
+    serviceHTML += `<tr><td class="cap-label">모임시간</td>`;
+    DAYS.forEach(d => { serviceHTML += `<td class="small">${p.days[d].time || ''}</td>`; });
     serviceHTML += `</tr>`;
-
-    serviceHTML += `<tr><td class="center font-bold" style="background:#f8fafc;">봉사 유형</td>`;
-    daysKey.forEach(d => { serviceHTML += `<td class="center" style="font-size:7.0pt;">${p.days[d].type}</td>`; });
+    serviceHTML += `<tr><td class="cap-label">봉사 유형</td>`;
+    DAYS.forEach(d => { serviceHTML += `<td class="small">${p.days[d].type || ''}</td>`; });
     serviceHTML += `</tr></tbody>`;
 
-    // 3. 회중 임명 표 빌드
-    let dutyHTML = `<thead><tr><th colspan="8" class="bg-blue-header">회중 임명</th></tr></thead><tbody>`;
+    // 3. 회중 임명 표
+    let dutyHTML = `<thead><tr><th colspan="8" class="cap-blue">회중 임명</th></tr></thead><tbody>`;
     appData.duties.forEach(row => {
       dutyHTML += `
         <tr>
-          <td class="bg-green-light center" style="width:11%;">${row.role}</td>
-          <td class="center font-bold" style="width:14%;">${row.names.join(", ")}</td>
-          <td class="bg-green-light center" style="width:11%;">${row.role2}</td>
-          <td class="center font-bold" style="width:14%;">${row.names2.join(", ")}</td>
-          <td class="bg-green-light center" style="width:11%;">${row.role3}</td>
-          <td class="center font-bold" style="width:14%;">${row.names3.join(", ")}</td>
-          <td class="bg-green-light center" style="width:11%;">${row.role4}</td>
-          <td class="center font-bold" style="width:14%;">${row.names4.join(", ")}</td>
+          <td class="cap-green">${row.role}</td>
+          <td><b>${row.names.join(", ")}</b></td>
+          <td class="cap-green">${row.role2}</td>
+          <td><b>${row.names2.join(", ")}</b></td>
+          <td class="cap-green">${row.role3}</td>
+          <td><b>${row.names3.join(", ")}</b></td>
+          <td class="cap-green">${row.role4}</td>
+          <td><b>${row.names4.join(", ")}</b></td>
         </tr>
       `;
     });
     dutyHTML += `</tbody>`;
 
-    // 인쇄용 DOM 삽입
-    const pGroup = document.getElementById("printGroupTable");
-    const pServ = document.getElementById("printServiceTable");
-    const pDuty = document.getElementById("printDutyTable");
-    if (pGroup) pGroup.innerHTML = groupHTML;
-    if (pServ) pServ.innerHTML = serviceHTML;
-    if (pDuty) pDuty.innerHTML = dutyHTML;
-
-    // 캡처용 DOM 삽입
-    const iGroup = document.getElementById("imgGroupTable");
-    const iServ = document.getElementById("imgServiceTable");
-    const iDuty = document.getElementById("imgDutyTable");
-    if (iGroup) iGroup.innerHTML = groupHTML;
-    if (iServ) iServ.innerHTML = serviceHTML;
-    if (iDuty) iDuty.innerHTML = dutyHTML;
+    document.getElementById("capGroupTable").innerHTML = groupHTML;
+    document.getElementById("capServiceTable").innerHTML = serviceHTML;
+    document.getElementById("capDutyTable").innerHTML = dutyHTML;
   }
 
-  function generatePlanImage() {
-    const template = document.getElementById("imageCaptureTemplate");
-    if (!template) return;
+  // 템플릿을 잠시 화면 안으로 옮겨 캡처한 뒤 원래 위치로 되돌림
+  async function captureTemplateCanvas() {
+    const template = document.getElementById("captureTemplate");
+    if (!template) throw new Error("템플릿을 찾을 수 없습니다.");
+    if (typeof html2canvas === "undefined") throw new Error("이미지 캡처 라이브러리(html2canvas)가 로드되지 않았습니다.");
 
-    renderPrintViews();
+    renderCaptureTables();
 
+    template.style.left = "0px";
+    template.style.zIndex = "9999";
+    await new Promise(r => setTimeout(r, 150));
+
+    try {
+      return await html2canvas(template, {
+        scale: 3.125,
+        width: 1123,
+        height: 794,
+        windowWidth: 1123,
+        windowHeight: 794,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        scrollX: 0,
+        scrollY: 0
+      });
+    } finally {
+      template.style.left = "-10000px";
+      template.style.zIndex = "";
+    }
+  }
+
+  function buildFileName(ext) {
     const todayStr = new Date().toISOString().slice(0, 10);
-    currentGeneratedFilename = `회중_집단편성표_${todayStr}.png`;
+    return `회중_집단편성표_${todayStr}.${ext}`;
+  }
 
-    html2canvas(template, {
-      scale: 2.5,
-      backgroundColor: "#ffffff",
-      useCORS: true
-    }).then(canvas => {
-      canvas.toBlob(blob => {
+  async function generatePlanImage() {
+    try {
+      currentGeneratedFilename = buildFileName("png");
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const src = await captureTemplateCanvas();
+
+      const out = document.createElement("canvas");
+      out.width = 3508;
+      out.height = 2480;
+      const ctx = out.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(src, 0, 0, out.width, out.height);
+
+      out.toBlob(blob => {
         currentGeneratedBlob = blob;
-        const dataUrl = canvas.toDataURL("image/png");
-
+        const dataUrl = out.toDataURL("image/png");
         const file = new File([blob], currentGeneratedFilename, { type: "image/png" });
+
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           document.getElementById("btnNativeShare").style.display = "inline-flex";
           navigator.share({
             files: [file],
             title: `회중 집단 및 주간 봉사 계획표 (${todayStr})`
-          }).catch(() => {
-            openImagePreviewModal(dataUrl);
-          });
+          }).catch(() => openImagePreviewModal(dataUrl));
         } else {
           document.getElementById("btnNativeShare").style.display = "none";
           openImagePreviewModal(dataUrl);
           downloadImageDirectly();
         }
       }, "image/png");
-    }).catch(err => {
+    } catch (err) {
       console.error("이미지 생성 오류:", err);
-      alert("이미지 생성 중 오류가 발생했습니다.");
-    });
+      alert("이미지 생성 중 오류가 발생했습니다.\n" + err.message);
+    }
+  }
+
+  async function exportPlanPdf() {
+    try {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error("PDF 라이브러리(jsPDF)가 로드되지 않았습니다. 새로고침(Ctrl+Shift+R) 후 다시 시도해 주세요.");
+      }
+
+      const src = await captureTemplateCanvas();
+      const imgData = src.toDataURL("image/jpeg", 0.95);
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      pdf.addImage(imgData, "JPEG", 0, 0, 297, 210);
+      pdf.save(buildFileName("pdf"));
+    } catch (err) {
+      console.error("PDF 생성 오류:", err);
+      alert("PDF 생성 중 오류가 발생했습니다.\n" + err.message);
+    }
   }
 
   function openImagePreviewModal(dataUrl) {
