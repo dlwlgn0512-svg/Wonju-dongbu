@@ -106,31 +106,33 @@
     .modal-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
     input, select { padding: 6px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.86rem; outline: none; width: 100%; }
 
-    /* ===== PDF / 이미지 저장용 A4 가로 템플릿 (화면에는 보이지 않음) ===== */
+    /* ===== PDF / 이미지 저장용 A4 세로 템플릿 (화면에는 보이지 않음) ===== */
     #captureTemplate {
       position: fixed;
       left: -10000px;
       top: 0;
-      width: 1123px;
-      height: 794px;
+      width: 794px;
+      height: 1123px;
       background: #ffffff;
-      padding: 18px 22px;
+      padding: 26px 28px;
       color: #000;
       overflow: hidden;
     }
     #captureTemplate .cap-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 2px; margin-bottom: 2px; color: #000; }
-    #captureTemplate .cap-note { text-align: right; font-size: 11px; font-weight: 700; margin-bottom: 4px; color: #333; }
-    #captureTemplate table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000; margin-bottom: 8px; font-size: 11px; }
-    #captureTemplate th, #captureTemplate td { border: 1px solid #444; padding: 3px 3px; text-align: center; vertical-align: middle; color: #000; font-size: 11px; }
+    #captureTemplate .cap-note { text-align: right; font-size: 11px; font-weight: 700; margin-bottom: 6px; color: #333; }
+    #captureTemplate table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000; margin-bottom: 10px; font-size: 10.5px; }
+    #captureTemplate th, #captureTemplate td { border: 1px solid #444; padding: 3px 2px; text-align: center; vertical-align: middle; color: #000; font-size: 10.5px; overflow: hidden; }
     #captureTemplate th { font-weight: 700; background: #f1f5f9; }
-    #captureTemplate .sub { display: block; font-size: 9px; font-weight: normal; color: #1e3a8a; }
+    #captureTemplate .sub { display: block; font-size: 8.5px; font-weight: normal; color: #1e3a8a; }
     #captureTemplate .cap-blue { background: #e0f2fe !important; color: #0369a1; font-weight: 800; font-size: 12px; }
     #captureTemplate .cap-green { background: #c8e6c9 !important; font-weight: 700; }
     #captureTemplate .cap-greenhl { background: #bbf7d0 !important; font-weight: 700; }
     #captureTemplate .cap-label { background: #f8fafc; font-weight: 700; }
     #captureTemplate .pioneer { font-style: italic; font-weight: 700; text-decoration: underline; }
     #captureTemplate .loc { color: #0284c7; font-weight: 700; }
-    #captureTemplate .small { font-size: 9.5px; font-weight: 700; }
+    #captureTemplate .small { font-size: 9px; font-weight: 700; }
+    #captureTemplate .no-col { width: 4%; }
+    #captureTemplate .grp-col { width: 16%; }
   </style>
 </head>
 <body>
@@ -140,7 +142,7 @@
     <div>
       <h1>
         회중 집단 및 봉사 계획 관리 시스템
-        <span class="ver-badge">v3</span>
+        <span class="ver-badge">v4</span>
         <span class="sync-status" id="syncStatus"><span class="sync-dot"></span>클라우드 연결 중...</span>
       </h1>
       <p style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">사랑 · 기쁨 · 친절 · 선함 · 믿음 · 온화 집단 명단 및 청소 배정 관리</p>
@@ -201,7 +203,7 @@
     </table>
   </div>
 
-  <!-- 이미지 / PDF 생성 전용 A4 가로 템플릿 -->
+  <!-- 이미지 / PDF 생성 전용 A4 세로 템플릿 -->
   <div id="captureTemplate">
     <div class="cap-title">회중 집단 및 주간 봉사 계획표</div>
     <div class="cap-note">기울임: 정규 파이오니아</div>
@@ -637,15 +639,15 @@
     });
   }
 
-  // PDF / 이미지용 A4 가로 템플릿 표 생성
+  // PDF / 이미지용 A4 세로 템플릿 표 생성
   function renderCaptureTables() {
     // 1. 집단 성원 표
     let maxMembers = 0;
     appData.groups.forEach(g => { if (g.members.length > maxMembers) maxMembers = g.members.length; });
 
-    let groupHTML = `<thead><tr><th style="width:4%;">No</th>`;
+    let groupHTML = `<thead><tr><th class="no-col">No</th>`;
     appData.groups.forEach(g => {
-      groupHTML += `<th>${g.name}<span class="sub">(${g.cleanMonths})</span></th>`;
+      groupHTML += `<th class="grp-col">${g.name}<span class="sub">(${g.cleanMonths})</span></th>`;
     });
     groupHTML += `</tr></thead><tbody>`;
 
@@ -733,10 +735,10 @@
     try {
       return await html2canvas(template, {
         scale: 3.125,
-        width: 1123,
-        height: 794,
-        windowWidth: 1123,
-        windowHeight: 794,
+        width: 794,
+        height: 1123,
+        windowWidth: 794,
+        windowHeight: 1123,
         backgroundColor: "#ffffff",
         useCORS: true,
         scrollX: 0,
@@ -761,8 +763,8 @@
       const src = await captureTemplateCanvas();
 
       const out = document.createElement("canvas");
-      out.width = 3508;
-      out.height = 2480;
+      out.width = 2480;
+      out.height = 3508;
       const ctx = out.getContext("2d");
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, out.width, out.height);
@@ -801,8 +803,8 @@
       const imgData = src.toDataURL("image/jpeg", 0.95);
 
       const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-      pdf.addImage(imgData, "JPEG", 0, 0, 297, 210);
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
       pdf.save(buildFileName("pdf"));
     } catch (err) {
       console.error("PDF 생성 오류:", err);
